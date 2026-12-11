@@ -1,3 +1,5 @@
+package ch.uhlme;
+
 import ezvcard.Ezvcard;
 import ezvcard.VCard;
 import ezvcard.VCardVersion;
@@ -7,8 +9,12 @@ import ezvcard.property.Categories;
 import ezvcard.property.Email;
 import ezvcard.property.Nickname;
 import ezvcard.property.ProductId;
+import java.io.FileDescriptor;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -21,6 +27,9 @@ public class Application {
   private static final String ANSI_RED = "\u001B[31m";
   private static final String ANSI_GREEN = "\u001B[32m";
   private static final String ANSI_YELLOW = "\u001B[33m";
+  /** Console output of this command line tool (not a log, hence no logger). */
+  private static final PrintStream OUT =
+      new PrintStream(new FileOutputStream(FileDescriptor.out), true, Charset.defaultCharset());
   private static final int NUMBER_OF_ARGUMENTS = 2;
   private static final int NUMBER_OF_SUPPORTED_EMAIL_ADDR = 1;
 
@@ -31,13 +40,13 @@ public class Application {
    */
   public static void main(String[] args) {
     if (args.length != NUMBER_OF_ARGUMENTS) {
-      System.out.println("Usage <inputPath> <outputPath>");
+      OUT.println("Usage <inputPath> <outputPath>");
       return;
     }
     try {
       Application.convert(args[0], args[1]);
     } catch (IOException e) {
-      System.out.println(ANSI_RED + e.getMessage() + ANSI_RESET);
+      OUT.println(ANSI_RED + e.getMessage() + ANSI_RESET);
     }
   }
 
@@ -54,15 +63,15 @@ public class Application {
   private static void convert(Path input, Path output) throws IOException {
     List<VCard> vcards = parse(input);
 
-    System.out.println("input vCards size = " + vcards.size());
-    System.out.println(
+    OUT.println("input vCards size = " + vcards.size());
+    OUT.println(
         "the conversion will remove the following properties: PRODID, CATEGORIES, NICKNAME");
-    System.out.println(
+    OUT.println(
         "Nokia 3310 only supports one email thus only the first one will be kept"
         + " and all others removed");
-    System.out.println(
+    OUT.println(
         "it will convert emails of all types to type INTERNET for compatibility reasons");
-    System.out.println("if there are additional validation problems, they will be printed");
+    OUT.println("if there are additional validation problems, they will be printed");
 
     Iterator<VCard> it = vcards.iterator();
     while (it.hasNext()) {
@@ -72,30 +81,30 @@ public class Application {
       vcard.setCategories((Categories) null);
       vcard.setNickname((Nickname) null);
       if (vcard.getEmails().size() > NUMBER_OF_SUPPORTED_EMAIL_ADDR) {
-        System.out.println(
+        OUT.println(
             ANSI_YELLOW + "Only one email is supported by nokia. Only keep the first" + ANSI_RESET);
         for (Email mail : vcard.getEmails()) {
-          System.out.println(ANSI_YELLOW + mail + ANSI_RESET);
+          OUT.println(ANSI_YELLOW + mail + ANSI_RESET);
         }
-        System.out.println("\n");
+        OUT.println("\n");
         Email first = vcard.getEmails().get(0);
         vcard.getEmails().clear();
         vcard.getEmails().add(first);
       }
 
-      if (vcard.getEmails().size() > 0) {
+      if (!vcard.getEmails().isEmpty()) {
         Email email = vcard.getEmails().get(0);
         email.getTypes().clear();
         email.getTypes().add(EmailType.INTERNET);
       }
 
       ValidationWarnings warnings = vcard.validate(VCardVersion.V2_1);
-      if (warnings.toString().trim().length() > 0) {
-        System.out.println(ANSI_YELLOW + "Validaton error (entry skipped)" + ANSI_RESET);
-        System.out.println(vcard);
+      if (!warnings.toString().isBlank()) {
+        OUT.println(ANSI_YELLOW + "Validaton error (entry skipped)" + ANSI_RESET);
+        OUT.println(vcard);
         it.remove();
-        System.out.println(ANSI_YELLOW + warnings + ANSI_RESET);
-        System.out.println("\n");
+        OUT.println(ANSI_YELLOW + warnings + ANSI_RESET);
+        OUT.println("\n");
       }
     }
 
@@ -105,7 +114,7 @@ public class Application {
       throw new IOException("Failed to write output file: ", e);
     }
 
-    System.out.println(ANSI_GREEN + "Successfully wrote output file" + ANSI_RESET);
+    OUT.println(ANSI_GREEN + "Successfully wrote output file" + ANSI_RESET);
   }
 
   private static List<VCard> parse(Path input) throws IOException {

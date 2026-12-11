@@ -22,7 +22,7 @@ dependencies {
 }
 
 application {
-    mainClass = 'Application'
+    mainClass = 'ch.uhlme.Application'
 }
 
 java {
